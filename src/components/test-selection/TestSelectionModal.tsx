@@ -31,6 +31,7 @@ import {
 } from 'lucide-react';
 import { LabTest, Patient, PaymentMode, PatientTitle, Gender, AgeUnit, ReportTestGroup, ReportParameterResult, PathologyReport } from '../../types';
 import { APP_THEMES, AppThemeId } from '../../types/theme';
+import { toSafeDateInputValue } from '../../utils/dateUtils';
 import { getParamFormulaDescription } from '../../utils/autoCalculator';
 import { evaluateResult } from '../../utils/rangeEvaluator';
 
@@ -569,7 +570,7 @@ export const TestSelectionModal: React.FC = () => {
                 <label className="block text-[10px] font-semibold text-amber-900 mb-0.5">Registration / Sample Date</label>
                 <input
                   type="date"
-                  value={editedPatient?.registrationDate || (editedPatient?.createdAt ? editedPatient.createdAt.slice(0, 10) : new Date().toISOString().slice(0, 10))}
+                  value={editedPatient?.registrationDate || toSafeDateInputValue(editedPatient?.createdAt) || new Date().toISOString().slice(0, 10)}
                   onChange={(e) => setEditedPatient({ ...editedPatient, registrationDate: e.target.value })}
                   className="w-full p-1.5 bg-white border border-amber-300 rounded text-xs font-medium"
                 />
