@@ -52,8 +52,8 @@ export const PatientListView: React.FC = () => {
     const q = searchQuery.toLowerCase().trim();
     if (!q) return matchesGender;
 
-    const matchesName = p.name.toLowerCase().includes(q);
-    const matchesReg = p.regNo.toLowerCase().includes(q);
+    const matchesName = String(p.name || '').toLowerCase().includes(q);
+    const matchesReg = String(p.regNo || '').toLowerCase().includes(q);
     const matchesMobile = (p.mobile || '').includes(q);
     const matchesDoc = (p.refDoctorName || '').toLowerCase().includes(q);
 
