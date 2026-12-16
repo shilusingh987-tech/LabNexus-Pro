@@ -22,6 +22,7 @@ import {
   Moon
 } from 'lucide-react';
 import { PathologyReport } from '../../types';
+import { toSafeDateInputValue } from '../../utils/dateUtils';
 
 export const DashboardView: React.FC = () => {
   const { 
@@ -120,7 +121,7 @@ export const DashboardView: React.FC = () => {
   const todayStr = new Date().toISOString().slice(0, 10);
   
   const todaysPatients = patients.filter(
-    (p) => p.active && ((p.registrationDate && p.registrationDate === todayStr) || p.createdAt.slice(0, 10) === todayStr)
+    (p) => p.active && ((p.registrationDate && p.registrationDate === todayStr) || toSafeDateInputValue(p.createdAt) === todayStr)
   ).length;
 
   // Filter active valid reports: report must be active AND its patient must still exist in patients!
@@ -143,11 +144,11 @@ export const DashboardView: React.FC = () => {
   ).length;
 
   const todaysReports = activeReports.filter(
-    (r) => r.createdAt.slice(0, 10) === todayStr
+    (r) => toSafeDateInputValue(r.createdAt) === todayStr
   ).length;
 
   const todaysCollection = activeReports
-    .filter((r) => r.createdAt.slice(0, 10) === todayStr)
+    .filter((r) => toSafeDateInputValue(r.createdAt) === todayStr)
     .reduce((sum, r) => sum + (r.paidAmount || 0), 0);
 
   // Filter recent reports
