@@ -1,0 +1,33 @@
+# Dependencies and build output
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+
+# Environment secrets
+.env
+.env*
+.env.*
+!.env.example
+
+# AI Studio internal workspace artifacts
+.aistudio/
+/.aistudio/
+.aistudio/**
+.aistudio/artifacts/
+
+# Local database, backups, manifests, and canonical PDFs
+server-data/
+/server-data/
+server-data/**
+*.db
+*.sqlite
+*.sqlite3
+*.bak
+*.backup
+
+# Firebase private credentials
+*service-account*.json
+*serviceAccount*.json
