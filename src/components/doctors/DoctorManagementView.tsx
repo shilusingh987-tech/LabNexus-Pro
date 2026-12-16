@@ -49,9 +49,9 @@ export const DoctorManagementView: React.FC = () => {
     const q = searchQuery.toLowerCase().trim();
     if (!q) return true;
     return (
-      doc.name.toLowerCase().includes(q) ||
-      doc.specialization.toLowerCase().includes(q) ||
-      doc.centre.toLowerCase().includes(q) ||
+      String(doc.name || '').toLowerCase().includes(q) ||
+      String(doc.specialization || '').toLowerCase().includes(q) ||
+      String(doc.centre || '').toLowerCase().includes(q) ||
       (doc.mobile || '').includes(q)
     );
   });
