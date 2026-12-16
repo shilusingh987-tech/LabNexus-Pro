@@ -128,12 +128,13 @@ export const TestSelectionModal: React.FC = () => {
   const categories = useMemo(() => {
     const set = new Set<string>();
     tests.filter(t => t.active).forEach((t) => {
-      if (t.category) set.add(t.category);
+      const category = String(t?.category || '').trim();
+      if (category) set.add(category);
     });
     return ['All', ...Array.from(set)];
   }, [tests]);
 
-  const activeTests = useMemo(() => tests.filter((t) => t.active), [tests]);
+  const activeTests = useMemo(() => tests.filter((t) => Boolean(t?.active)), [tests]);
 
   // CRITICAL REQUIREMENT: "added test not suggest"
   // Unselected tests strictly exclude any test that has already been added to selectedTestIds!
@@ -150,21 +151,24 @@ export const TestSelectionModal: React.FC = () => {
         const matchesCategory = selectedCategory === 'All' || test.category === selectedCategory;
         if (!q) return matchesCategory;
 
-        const matchesName = test.testName.toLowerCase().includes(q);
-        const matchesCategoryName = test.category.toLowerCase().includes(q);
-        const matchesParam = test.parameters.some((p) => p.parameterName.toLowerCase().includes(q));
+        const testName = String(test?.testName || '').toLowerCase();
+        const categoryName = String(test?.category || '').toLowerCase();
+        const parameters = Array.isArray(test?.parameters) ? test.parameters : [];
+        const matchesName = testName.includes(q);
+        const matchesCategoryName = categoryName.includes(q);
+        const matchesParam = parameters.some((p) => String(p?.parameterName || '').toLowerCase().includes(q));
 
         return matchesCategory && (matchesName || matchesCategoryName || matchesParam);
       })
       .sort((a, b) => {
         // Prioritize tests whose name starts with the search term
         if (q) {
-          const aStarts = a.testName.toLowerCase().startsWith(q);
-          const bStarts = b.testName.toLowerCase().startsWith(q);
+          const aStarts = String(a?.testName || '').toLowerCase().startsWith(q);
+          const bStarts = String(b?.testName || '').toLowerCase().startsWith(q);
           if (aStarts && !bStarts) return -1;
           if (!aStarts && bStarts) return 1;
         }
-        return a.testName.localeCompare(b.testName);
+        return String(a?.testName || '').localeCompare(String(b?.testName || ''));
       });
   }, [unselectedTests, searchQuery, selectedCategory]);
 
@@ -389,7 +393,7 @@ export const TestSelectionModal: React.FC = () => {
 
   // Popular standard tests for 1-click quick add (only showing those NOT already added)
   const popularUnselectedTests = unselectedTests.filter((t) => {
-    const name = t.testName.toLowerCase();
+    const name = String(t?.testName || '').toLowerCase();
     return (
       name.includes('cbc') || 
       name.includes('complete blood count') ||
