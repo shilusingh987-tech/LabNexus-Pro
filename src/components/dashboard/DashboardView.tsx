@@ -126,16 +126,16 @@ export const DashboardView: React.FC = () => {
 
   // Filter active valid reports: report must be active AND its patient must still exist in patients!
   const activePatientIds = new Set(patients.filter((p) => p.active).map((p) => p.id));
-  const activePatientRegNos = new Set(patients.filter((p) => p.active).map((p) => p.regNo.toLowerCase().trim()));
-  const activePatientNames = new Set(patients.filter((p) => p.active).map((p) => p.name.toLowerCase().trim()));
+  const activePatientRegNos = new Set(patients.filter((p) => p.active).map((p) => String(p.regNo || '').toLowerCase().trim()).filter(Boolean));
+  const activePatientNames = new Set(patients.filter((p) => p.active).map((p) => String(p.name || '').toLowerCase().trim()).filter(Boolean));
 
   const activeReports = reports.filter((r) => {
     if (!r.active) return false;
     // Patient must be an active, existing patient! If patient was deleted, report is excluded!
     const hasValidPatient =
       activePatientIds.has(r.patientId) ||
-      (r.patientRegNo && activePatientRegNos.has(r.patientRegNo.toLowerCase().trim())) ||
-      (r.patientName && activePatientNames.has(r.patientName.toLowerCase().trim()));
+      (r.patientRegNo && activePatientRegNos.has(String(r.patientRegNo || '').toLowerCase().trim())) ||
+      (r.patientName && activePatientNames.has(String(r.patientName || '').toLowerCase().trim()));
     return hasValidPatient;
   });
 
@@ -156,11 +156,11 @@ export const DashboardView: React.FC = () => {
     const q = searchQuery.toLowerCase().trim();
     if (!q) return true;
     return (
-      r.patientName.toLowerCase().includes(q) ||
-      r.patientRegNo.toLowerCase().includes(q) ||
-      r.reportNo.toLowerCase().includes(q) ||
-      r.refDoctorName.toLowerCase().includes(q) ||
-      r.tests.some((t) => t.testName.toLowerCase().includes(q))
+      String(r.patientName || '').toLowerCase().includes(q) ||
+      String(r.patientRegNo || '').toLowerCase().includes(q) ||
+      String(r.reportNo || '').toLowerCase().includes(q) ||
+      String(r.refDoctorName || '').toLowerCase().includes(q) ||
+      Array.isArray(r.tests) && r.tests.some((t) => String(t?.testName || '').toLowerCase().includes(q))
     );
   }).slice(0, 15);
 

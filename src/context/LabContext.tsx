@@ -1151,15 +1151,15 @@ export const LabProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     if (reports.length > 0) {
       const activeIds = new Set(patients.filter((p) => p.active).map((p) => p.id));
-      const activeRegs = new Set(patients.filter((p) => p.active).map((p) => p.regNo.toLowerCase().trim()));
-      const activeNames = new Set(patients.filter((p) => p.active).map((p) => p.name.toLowerCase().trim()));
+      const activeRegs = new Set(patients.filter((p) => p.active).map((p) => String(p.regNo || '').toLowerCase().trim()).filter(Boolean));
+      const activeNames = new Set(patients.filter((p) => p.active).map((p) => String(p.name || '').toLowerCase().trim()).filter(Boolean));
 
       const validReports = reports.filter((r) => {
         if (!r.active) return false;
         return (
           activeIds.has(r.patientId) ||
-          (r.patientRegNo && activeRegs.has(r.patientRegNo.toLowerCase().trim())) ||
-          (r.patientName && activeNames.has(r.patientName.toLowerCase().trim()))
+          (r.patientRegNo && activeRegs.has(String(r.patientRegNo || '').toLowerCase().trim())) ||
+          (r.patientName && activeNames.has(String(r.patientName || '').toLowerCase().trim()))
         );
       });
 
@@ -2906,8 +2906,8 @@ export const LabProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       // Merge by testName
       setTests((prev) => {
         const map = new Map<string, LabTest>();
-        prev.forEach((t) => map.set(t.testName.toLowerCase(), t));
-        newTests.forEach((t) => map.set(t.testName.toLowerCase(), t));
+        prev.forEach((t) => map.set(String(t.testName || '').toLowerCase(), t));
+        newTests.forEach((t) => map.set(String(t.testName || '').toLowerCase(), t));
         return Array.from(map.values());
       });
     }
@@ -4444,8 +4444,8 @@ export const LabProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const loadStandardTests = () => {
     const stdIds = new Set(STANDARD_CLINICAL_TESTS.map(t => t.id));
-    const stdNames = new Set(STANDARD_CLINICAL_TESTS.map(t => t.testName.toLowerCase().trim()));
-    const customTests = tests.filter(t => !stdIds.has(t.id) && !stdNames.has(t.testName.toLowerCase().trim()));
+    const stdNames = new Set(STANDARD_CLINICAL_TESTS.map(t => String(t.testName || '').toLowerCase().trim()));
+    const customTests = tests.filter(t => !stdIds.has(t.id) && !stdNames.has(String(t.testName || '').toLowerCase().trim()));
     const merged = [...STANDARD_CLINICAL_TESTS, ...customTests];
     setTests(merged);
     if (currentUser?.id && principalType === 'user') {

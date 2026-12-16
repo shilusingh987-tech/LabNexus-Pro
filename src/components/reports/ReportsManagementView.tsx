@@ -58,15 +58,15 @@ export const ReportsManagementView: React.FC = () => {
   };
 
   const activePatientIds = new Set(patients.filter((p) => p.active).map((p) => p.id));
-  const activePatientRegNos = new Set(patients.filter((p) => p.active).map((p) => p.regNo.toLowerCase().trim()));
-  const activePatientNames = new Set(patients.filter((p) => p.active).map((p) => p.name.toLowerCase().trim()));
+  const activePatientRegNos = new Set(patients.filter((p) => p.active).map((p) => String(p.regNo || '').toLowerCase().trim()).filter(Boolean));
+  const activePatientNames = new Set(patients.filter((p) => p.active).map((p) => String(p.name || '').toLowerCase().trim()).filter(Boolean));
 
   const activeReports = reports.filter((r) => {
     if (!r.active) return false;
     return (
       activePatientIds.has(r.patientId) ||
-      (r.patientRegNo && activePatientRegNos.has(r.patientRegNo.toLowerCase().trim())) ||
-      (r.patientName && activePatientNames.has(r.patientName.toLowerCase().trim()))
+      (r.patientRegNo && activePatientRegNos.has(String(r.patientRegNo || '').toLowerCase().trim())) ||
+      (r.patientName && activePatientNames.has(String(r.patientName || '').toLowerCase().trim()))
     );
   });
 
@@ -103,12 +103,12 @@ export const ReportsManagementView: React.FC = () => {
     if (!q) return true;
 
     return (
-      rep.patientName.toLowerCase().includes(q) ||
-      rep.patientRegNo.toLowerCase().includes(q) ||
-      rep.reportNo.toLowerCase().includes(q) ||
-      rep.refDoctorName.toLowerCase().includes(q) ||
+      String(rep.patientName || '').toLowerCase().includes(q) ||
+      String(rep.patientRegNo || '').toLowerCase().includes(q) ||
+      String(rep.reportNo || '').toLowerCase().includes(q) ||
+      String(rep.refDoctorName || '').toLowerCase().includes(q) ||
       (rep.patientMobile || '').includes(q) ||
-      rep.tests.some((t) => t.testName.toLowerCase().includes(q))
+      Array.isArray(rep.tests) && rep.tests.some((t) => String(t?.testName || '').toLowerCase().includes(q))
     );
   });
 
