@@ -30,6 +30,7 @@ import { PathologyReport, Doctor, Patient } from '../../types';
 import { APP_THEMES, AppThemeId } from '../../types/theme';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas-pro';
+import { toSafeDate } from '../../utils/dateUtils';
 
 interface DoctorPatientReportModalProps {
   isOpen: boolean;
@@ -129,23 +130,22 @@ export const DoctorPatientReportModal: React.FC<DoctorPatientReportModalProps> =
   };
 
   // Helper to extract date YYYY-MM-DD from report / patient
-  const extractDate = (dateStr?: string): string => {
-    if (!dateStr) return '';
-    if (dateStr.length >= 10 && /^\d{4}-\d{2}-\d{2}/.test(dateStr)) {
-      return dateStr.slice(0, 10);
-    }
-    const parsed = new Date(dateStr);
-    if (!isNaN(parsed.getTime())) {
-      return parsed.toISOString().slice(0, 10);
-    }
-    return '';
+  const extractDate = (dateValue: unknown): string => {
+    return toSafeDate(dateValue)?.toISOString().slice(0, 10) ?? '';
+  };
+
+  const getReportSortTime = (report: PathologyReport): number => {
+    const dateValue = [report.createdAt, report.reportDate, report.sampleDate]
+      .map((value) => toSafeDate(value))
+      .find((date): date is Date => date !== null);
+    return dateValue?.getTime() ?? 0;
   };
 
   // Filter valid reports matching doctor, date range, search query, and status
   const filteredRecords = useMemo(() => {
     const activePatientIds = new Set(patients.filter((p) => p.active).map((p) => p.id));
-    const activePatientRegNos = new Set(patients.filter((p) => p.active).map((p) => p.regNo.toLowerCase().trim()));
-    const activePatientNames = new Set(patients.filter((p) => p.active).map((p) => p.name.toLowerCase().trim()));
+    const activePatientRegNos = new Set(patients.filter((p) => p.active).map((p) => String(p.regNo || '').toLowerCase().trim()).filter(Boolean));
+    const activePatientNames = new Set(patients.filter((p) => p.active).map((p) => String(p.name || '').toLowerCase().trim()).filter(Boolean));
 
     return reports.filter((r) => {
       if (!r.active) return false;
@@ -153,15 +153,15 @@ export const DoctorPatientReportModal: React.FC<DoctorPatientReportModalProps> =
       // Patient must still exist in active patients
       const patientValid =
         activePatientIds.has(r.patientId) ||
-        (r.patientRegNo && activePatientRegNos.has(r.patientRegNo.toLowerCase().trim())) ||
-        (r.patientName && activePatientNames.has(r.patientName.toLowerCase().trim()));
+        (r.patientRegNo && activePatientRegNos.has(String(r.patientRegNo || '').toLowerCase().trim())) ||
+        (r.patientName && activePatientNames.has(String(r.patientName || '').toLowerCase().trim()));
       if (!patientValid) return false;
 
       // Doctor Filter
       if (selectedDoctorId !== 'all') {
         const matchesDocId = r.refDoctorId === selectedDoctorId;
         const matchesDocName = selectedDoctor && r.refDoctorName && 
-          r.refDoctorName.trim().toLowerCase() === selectedDoctor.name.trim().toLowerCase();
+          String(r.refDoctorName || '').trim().toLowerCase() === String(selectedDoctor.name || '').trim().toLowerCase();
         if (!matchesDocId && !matchesDocName) return false;
       }
 
@@ -184,13 +184,13 @@ export const DoctorPatientReportModal: React.FC<DoctorPatientReportModalProps> =
       // Search Query Filter
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase().trim();
-        const matchesName = (r.patientName || '').toLowerCase().includes(q);
-        const matchesReg = (r.patientRegNo || '').toLowerCase().includes(q);
-        const matchesReportNo = (r.reportNo || '').toLowerCase().includes(q);
+        const matchesName = String(r.patientName || '').toLowerCase().includes(q);
+        const matchesReg = String(r.patientRegNo || '').toLowerCase().includes(q);
+        const matchesReportNo = String(r.reportNo || '').toLowerCase().includes(q);
         const matchesMobile = (r.patientMobile || '').includes(q);
-        const matchesBill = (r.billNo || '').toLowerCase().includes(q);
-        const matchesTest = (r.tests || []).some((t) => t.testName.toLowerCase().includes(q));
-        const matchesDoc = (r.refDoctorName || '').toLowerCase().includes(q);
+        const matchesBill = String(r.billNo || '').toLowerCase().includes(q);
+        const matchesTest = (Array.isArray(r.tests) ? r.tests : []).some((t) => String(t?.testName || '').toLowerCase().includes(q));
+        const matchesDoc = String(r.refDoctorName || '').toLowerCase().includes(q);
 
         if (!matchesName && !matchesReg && !matchesReportNo && !matchesMobile && !matchesBill && !matchesTest && !matchesDoc) {
           return false;
@@ -199,10 +199,8 @@ export const DoctorPatientReportModal: React.FC<DoctorPatientReportModalProps> =
 
       return true;
     }).sort((a, b) => {
-      // Sort newest first
-      const dateA = a.createdAt || a.reportDate || a.sampleDate;
-      const dateB = b.createdAt || b.reportDate || b.sampleDate;
-      return dateB.localeCompare(dateA);
+      // Sort newest first; supports Firestore Timestamp, Date, string and numeric dates.
+      return getReportSortTime(b) - getReportSortTime(a);
     });
   }, [reports, patients, selectedDoctorId, selectedDoctor, fromDate, toDate, statusFilter, searchQuery]);
 
