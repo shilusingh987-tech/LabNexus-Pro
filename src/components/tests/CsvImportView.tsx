@@ -74,11 +74,11 @@ export const CsvImportView: React.FC<{ onComplete?: () => void }> = ({ onComplet
       isUpdate: boolean;
     }> = [];
 
-    const existingTestNames = new Set(tests.filter(t => t.active).map(t => t.testName.toLowerCase()));
+    const existingTestNames = new Set(tests.filter(t => t?.active).map(t => String(t?.testName || '').toLowerCase()).filter(Boolean));
 
     parsedTests.forEach((test) => {
-      const isUpdate = existingTestNames.has(test.testName.toLowerCase());
-      test.parameters.forEach((param) => {
+      const isUpdate = existingTestNames.has(String(test?.testName || '').toLowerCase());
+      (Array.isArray(test?.parameters) ? test.parameters : []).forEach((param) => {
         list.push({
           testId: test.id,
           testName: test.testName,
@@ -103,9 +103,9 @@ export const CsvImportView: React.FC<{ onComplete?: () => void }> = ({ onComplet
     const q = searchPreview.toLowerCase();
     return flatParameters.filter(
       (item) =>
-        item.testName.toLowerCase().includes(q) ||
-        item.paramName.toLowerCase().includes(q) ||
-        item.category.toLowerCase().includes(q)
+        String(item?.testName || '').toLowerCase().includes(q) ||
+        String(item?.paramName || '').toLowerCase().includes(q) ||
+        String(item?.category || '').toLowerCase().includes(q)
     );
   }, [flatParameters, searchPreview]);
 
