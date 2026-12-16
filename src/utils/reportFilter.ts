@@ -18,7 +18,7 @@ export function isDlcHeadingParam(param: ReportParameterResult): boolean {
   if (!param) return false;
   return (
     param.resultType === 'Heading' ||
-    /differential\s+leuko?cytes?\s+count/i.test(param.paramName)
+    /differential\s+leuko?cytes?\s+count/i.test(String(param.paramName || ''))
   );
 }
 
@@ -28,7 +28,7 @@ export function isDlcHeadingParam(param: ReportParameterResult): boolean {
  */
 export function isDlcComponentParam(param: ReportParameterResult): boolean {
   if (!param) return false;
-  const name = param.paramName.toLowerCase();
+  const name = String(param.paramName || '').toLowerCase();
   const isDlcName = /\b(neutrophil|lymphocyte|eosinophil|monocyte|basophil)/i.test(name);
   const isAbsolute = /absolute|\banc\b|\balc\b|\baec\b|\bamc\b|\babc\b/i.test(name);
   return isDlcName && !isAbsolute;
