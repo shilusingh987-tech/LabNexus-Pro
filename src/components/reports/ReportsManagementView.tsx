@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { PathologyReport, ReportStatus } from '../../types';
 import { downloadReportAsPdf } from '../../utils/pdfGenerator';
+import { toSafeDate } from '../../utils/dateUtils';
 
 export const ReportsManagementView: React.FC = () => {
   const { 
@@ -82,16 +83,17 @@ export const ReportsManagementView: React.FC = () => {
     if (statusFilter !== 'All' && rep.status !== statusFilter) return false;
 
     // Date filter
-    const repDate = rep.createdAt ? rep.createdAt.slice(0, 10) : '';
+    const createdAtDate = toSafeDate(rep.createdAt);
+    const repDate = createdAtDate?.toISOString().slice(0, 10) ?? '';
     if (dateFilter === 'Today' && repDate !== todayStr) return false;
     if (dateFilter === 'Yesterday' && repDate !== yesterdayStr) return false;
     if (dateFilter === 'This Week') {
-      const repTime = new Date(rep.createdAt).getTime();
+      const repTime = createdAtDate?.getTime() ?? Number.NaN;
       const oneWeekAgo = now.getTime() - 7 * 24 * 60 * 60 * 1000;
-      if (repTime < oneWeekAgo) return false;
+      if (!Number.isFinite(repTime) || repTime < oneWeekAgo) return false;
     }
     if (dateFilter === 'This Month') {
-      const repMonth = rep.createdAt ? rep.createdAt.slice(0, 7) : '';
+      const repMonth = createdAtDate?.toISOString().slice(0, 7) ?? '';
       const curMonth = todayStr.slice(0, 7);
       if (repMonth !== curMonth) return false;
     }
