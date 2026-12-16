@@ -1104,9 +1104,10 @@ export const ResultEntryView: React.FC = () => {
                           <tbody className="divide-y divide-slate-100">
                             {(() => {
                               return testGroup.parameters.map((param, pIdx) => {
-                                const isHeading = param.resultType === 'Heading' || 
-                                  param.paramName.trim().toLowerCase().includes('differential leukocyte count') ||
-                                  param.paramName.trim().toLowerCase() === 'rbc indices';
+                                const normalizedParamName = String(param?.paramName || '').trim().toLowerCase();
+                                const isHeading = param.resultType === 'Heading' ||
+                                  normalizedParamName.includes('differential leukocyte count') ||
+                                  normalizedParamName === 'rbc indices';
                                 if (isHeading) {
                                   return (
                                     <tr key={`heading-${testGroup.testId}-${param.paramId || pIdx}-${pIdx}`} className="bg-[#E0F2F1] border-y-2 border-[#00695C]">

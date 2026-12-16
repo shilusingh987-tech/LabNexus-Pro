@@ -73,21 +73,24 @@ export const TestManagementView: React.FC = () => {
             ? test.active !== false 
             : test.active === false;
         const matchesCat = selectedCategory === 'All' || test.category === selectedCategory;
-        const firstChar = test.testName.trim().charAt(0).toUpperCase();
+        const testName = String(test?.testName || '');
+        const categoryName = String(test?.category || '');
+        const firstChar = testName.trim().charAt(0).toUpperCase();
         const matchesLetter = selectedLetter === 'All' || firstChar === selectedLetter;
         const q = searchQuery.toLowerCase().trim();
         if (!q) return matchesStatus && matchesCat && matchesLetter;
 
+        const parameters = Array.isArray(test?.parameters) ? test.parameters : [];
         return (
           matchesStatus &&
           matchesCat &&
           matchesLetter &&
-          (test.testName.toLowerCase().includes(q) ||
-            test.category.toLowerCase().includes(q) ||
-            test.parameters.some((p) => p.parameterName.toLowerCase().includes(q)))
+          (testName.toLowerCase().includes(q) ||
+            categoryName.toLowerCase().includes(q) ||
+            parameters.some((p) => String(p?.parameterName || '').toLowerCase().includes(q)))
         );
       })
-      .sort((a, b) => a.testName.localeCompare(b.testName));
+      .sort((a, b) => String(a?.testName || '').localeCompare(String(b?.testName || '')));
   }, [tests, statusFilter, selectedCategory, selectedLetter, searchQuery]);
 
   const handleExportCSV = () => {
