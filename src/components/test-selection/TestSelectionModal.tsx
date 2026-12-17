@@ -156,7 +156,7 @@ export const TestSelectionModal: React.FC = () => {
         const parameters = Array.isArray(test?.parameters) ? test.parameters : [];
         const matchesName = testName.includes(q);
         const matchesCategoryName = categoryName.includes(q);
-        const matchesParam = parameters.some((p) => String(p?.parameterName || '').toLowerCase().includes(q));
+        const matchesParam = parameters.some((p) => String(p?.parameterName || (p as any)?.name || '').toLowerCase().includes(q));
 
         return matchesCategory && (matchesName || matchesCategoryName || matchesParam);
       })
