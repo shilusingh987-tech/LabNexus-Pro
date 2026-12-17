@@ -547,6 +547,8 @@ function saveDatabase(db: ServerDatabase) {
       try { fs.chmodSync(DB_FILE, 0o666); } catch {}
     } catch (fallbackErr) {
       console.error('[Storage] Critical: Direct write to DB_FILE also failed:', fallbackErr);
+      // Never let an API route report success when its database write failed.
+      throw fallbackErr;
     }
   }
 }
