@@ -87,7 +87,7 @@ export const TestManagementView: React.FC = () => {
           matchesLetter &&
           (testName.toLowerCase().includes(q) ||
             categoryName.toLowerCase().includes(q) ||
-            parameters.some((p) => String(p?.parameterName || '').toLowerCase().includes(q)))
+            parameters.some((p) => String(p?.parameterName || (p as any)?.name || '').toLowerCase().includes(q)))
         );
       })
       .sort((a, b) => String(a?.testName || '').localeCompare(String(b?.testName || '')));
