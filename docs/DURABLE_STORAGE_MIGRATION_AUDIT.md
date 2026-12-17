@@ -80,7 +80,23 @@ Do not change production storage paths or move records until all gates below are
 ### Phase A — establish the baseline
 
 - Add automated regression coverage for auth rejection preserving local workspace caches (implemented separately in CI).
-- Add a read-only storage inventory that reports counts and persistence mode without returning patient names or other PHI.
+- Add a read-only storage inventory that reports counts and file sizes without returning patient names or other PHI (implemented in `scripts/storage-inventory.mjs`).
+
+#### Running the local backup inventory
+
+Run this only against a copy of a database backup on a trusted local machine. It does not connect to production or upload data.
+
+```bash
+npm run inventory:storage -- --db /path/to/backup/db.json --pdf-dir /path/to/backup/canonical-pdfs
+```
+
+On Windows PowerShell, use quoted local paths, for example:
+
+```powershell
+npm run inventory:storage -- --db "D:\\LabNexusBackup\\db.json" --pdf-dir "D:\\LabNexusBackup\\canonical-pdfs"
+```
+
+The JSON output contains aggregate counts and byte sizes only. It does not print names, emails, phone numbers, IDs, record values, file names, or paths. The utility is read-only and exits without changing files if the input database is missing or invalid. A missing PDF directory is reported as not present; confirm the correct backup PDF path before interpreting that count.
 - Confirm the actual production deployment and backup capability before changing runtime storage.
 
 ### Phase B — introduce a storage boundary
