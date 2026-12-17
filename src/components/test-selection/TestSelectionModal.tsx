@@ -703,8 +703,8 @@ export const TestSelectionModal: React.FC = () => {
                             <div className="flex items-center gap-2 text-[11px] text-slate-500 mt-0.5">
                               <span className="font-medium text-slate-600">{test.category}</span>
                               <span>·</span>
-                              <span>{test.parameters.length} {test.parameters.length === 1 ? 'parameter' : 'parameters'}</span>
-                              {test.parameters.length > 1 && (
+                              <span>{testParameters.length} {testParameters.length === 1 ? 'parameter' : 'parameters'}</span>
+                              {testParameters.length > 1 && (
                                 <>
                                   <span>·</span>
                                   <span className="truncate max-w-[280px] text-slate-400">
@@ -839,9 +839,9 @@ export const TestSelectionModal: React.FC = () => {
                         <div className="text-[11px] text-slate-500 mt-0.5 flex items-center gap-1.5">
                           <span className="font-medium text-teal-800">{test.category}</span>
                           <span>·</span>
-                          <span>{test.parameters.length} parameters</span>
+                          <span>{testParameters.length} parameters</span>
                           <span className="text-slate-400 truncate hidden sm:inline">
-                            ({(Array.isArray(test.parameters) ? test.parameters : []).map(getTestParameterName).filter(Boolean).slice(0, 4).join(', ')}{test.parameters.length > 4 ? '...' : ''})
+                            ({(Array.isArray(test.parameters) ? test.parameters : []).map(getTestParameterName).filter(Boolean).slice(0, 4).join(', ')}{testParameters.length > 4 ? '...' : ''})
                           </span>
                         </div>
                       </div>
