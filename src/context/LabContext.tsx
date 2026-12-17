@@ -2953,11 +2953,13 @@ export const LabProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         .filter((p) => p.active)
         .sort((a, b) => a.parameterOrder - b.parameterOrder)
         .map((p) => {
-          const isBaso = p.calculationTarget === 'Basophils' || (/\bbasophil/i.test(p.parameterName) && !/absolute|\babc\b/i.test(p.parameterName));
+          // Older/custom test records may store the parameter label as "name".
+          const parameterName = String(p.parameterName || (p as any).name || '');
+          const isBaso = p.calculationTarget === 'Basophils' || (/\bbasophil/i.test(parameterName) && !/absolute|\babc\b/i.test(parameterName));
           const evalRes = evaluateResult('', p.maleRange, p.femaleRange, patient.gender, p.resultType);
           return {
             paramId: p.id,
-            paramName: p.parameterName,
+            paramName: parameterName,
             unit: p.unit,
             result: '',
             maleRange: p.maleRange,
@@ -2975,11 +2977,12 @@ export const LabProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       // Ensure Differential Leukocyte Count (DLC) heading is placed above Neutrophils
       const finalParams: ReportParameterResult[] = [];
       const hasHeading = params.some(
-        (p) => p.resultType === 'Heading' || p.paramName.trim().toLowerCase().includes('differential leukocyte count')
+        (p) => p.resultType === 'Heading' || String(p.paramName || '').trim().toLowerCase().includes('differential leukocyte count')
       );
       for (let pIndex = 0; pIndex < params.length; pIndex++) {
         const p = params[pIndex];
-        const isNeut = /\bneutrophil/i.test(p.paramName) && !/absolute|\banc\b/i.test(p.paramName);
+        const paramName = String(p?.paramName || '');
+        const isNeut = /\bneutrophil/i.test(paramName) && !/absolute|\banc\b/i.test(paramName);
         if (isNeut && !hasHeading) {
           finalParams.push({
             paramId: `dlc-heading-${t.id}-${pIndex}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
