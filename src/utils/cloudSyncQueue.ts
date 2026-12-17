@@ -82,7 +82,8 @@ export interface CloudSyncFlushResult {
 export type CloudSyncEnqueueBlockedReason =
   | 'missing-identity'
   | 'encryption-key-unavailable'
-  | 'encryption-failed';
+  | 'encryption-failed'
+  | 'storage-failed';
 
 export interface CloudSyncEnqueueResult {
   queued: boolean;
@@ -730,7 +731,17 @@ export async function enqueueCloudSyncTaskDetailed(
     };
   }
 
-  await setIndexedDBItem(payloadKey, encryptedEnvelope);
+  try {
+    await setIndexedDBItem(payloadKey, encryptedEnvelope);
+  } catch (err: any) {
+    return {
+      queued: false,
+      pendingCount: existingQueue.length,
+      blockedReason: 'storage-failed',
+      error:
+        'Could not safely store the encrypted offline edit in this browser. The queue was not marked as saved; reconnect before retrying.',
+    };
+  }
 
   // Coalesce by deterministic key within this user's own scoped queue (non-clinical metadata only)
   const queue = existingQueue.filter((item) => item.key !== safeKey);
