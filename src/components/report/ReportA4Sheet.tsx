@@ -935,9 +935,10 @@ export const ReportA4Sheet: React.FC<ReportA4SheetProps> = ({
 
                     {/* Test Parameters (clean rows without column or row lines) */}
                     {testGroup.parameters.map((param, pIdx) => {
-                      const isHeading = param.resultType === 'Heading' || 
-                        param.paramName.trim().toLowerCase().includes('differential leukocyte count') ||
-                        param.paramName.trim().toLowerCase() === 'rbc indices';
+                      const normalizedParamName = String(param?.paramName || '').trim().toLowerCase();
+                      const isHeading = param.resultType === 'Heading' ||
+                        normalizedParamName.includes('differential leukocyte count') ||
+                        normalizedParamName === 'rbc indices';
 
                       if (isHeading) {
                         return (
