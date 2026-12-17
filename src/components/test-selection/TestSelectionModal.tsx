@@ -808,7 +808,8 @@ export const TestSelectionModal: React.FC = () => {
           ) : (
             <div className="space-y-2">
               {selectedTestsList.map((test, index) => {
-                const hasCalc = test.parameters.some((p) => getParamFormulaDescription(p.parameterName));
+                const testParameters = Array.isArray(test.parameters) ? test.parameters : [];
+                const hasCalc = testParameters.some((p) => getParamFormulaDescription(getTestParameterName(p)));
                 return (
                   <div
                     key={test.id}
