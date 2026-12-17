@@ -1548,7 +1548,7 @@ export const LabProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           hydratedStorageOwnerRef.current = null;
           clearAllAuthStorage();
           setStoredAuthenticatedExpressUser(null);
-          purgeInactiveUserWorkspaceCaches(null);
+          // Keep this user's scoped workspace cache for recovery after re-authentication.
           setCurrentUser(null);
           setPrincipalType(null);
           setPatients([]);
@@ -2131,7 +2131,7 @@ export const LabProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           hydratedStorageOwnerRef.current = null;
           clearAllAuthStorage();
           setStoredAuthenticatedExpressUser(null);
-          purgeInactiveUserWorkspaceCaches(null);
+          // Keep this user's scoped workspace cache for recovery after re-authentication.
           setCurrentUser(null);
           setPrincipalType(null);
           setPatients([]);
