@@ -39,15 +39,25 @@ function getDB(): Promise<IDBDatabase> {
 export async function setIndexedDBItem(key: string, value: any): Promise<void> {
   try {
     const db = await getDB();
-    return new Promise((resolve, reject) => {
+    await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(IDB_STORE, 'readwrite');
       const store = tx.objectStore(IDB_STORE);
-      const req = store.put(value, key);
-      req.onsuccess = () => resolve();
-      req.onerror = () => reject(req.error);
+
+      // Resolve only after the transaction commits, not merely when put() is queued.
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error || new Error('IndexedDB write transaction failed.'));
+      tx.onabort = () => reject(tx.error || new Error('IndexedDB write transaction was aborted.'));
+
+      try {
+        store.put(value, key);
+      } catch (err) {
+        reject(err);
+        try { tx.abort(); } catch {}
+      }
     });
   } catch (err) {
     console.warn('IndexedDB setItem error:', err);
+    throw err;
   }
 }
 
@@ -194,8 +204,12 @@ export async function setUserLetterheadAsset(
 ): Promise<boolean> {
   const key = getLetterheadIndexedDbKey(expressUserId);
   if (!key || !assetDataUrl) return false;
-  await setIndexedDBItem(key, assetDataUrl);
-  return true;
+  try {
+    await setIndexedDBItem(key, assetDataUrl);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export async function removeUserLetterheadAsset(expressUserId?: string | null): Promise<boolean> {
