@@ -35,6 +35,12 @@ import { toSafeDateInputValue } from '../../utils/dateUtils';
 import { getParamFormulaDescription } from '../../utils/autoCalculator';
 import { evaluateResult } from '../../utils/rangeEvaluator';
 
+const getTestParameterName = (parameter: unknown): string => {
+  if (!parameter || typeof parameter !== 'object') return '';
+  const record = parameter as { parameterName?: unknown; name?: unknown };
+  return String(record.parameterName || record.name || '').trim();
+};
+
 export const TestSelectionModal: React.FC = () => {
   const { 
     isTestSelectionOpen, 
@@ -156,7 +162,7 @@ export const TestSelectionModal: React.FC = () => {
         const parameters = Array.isArray(test?.parameters) ? test.parameters : [];
         const matchesName = testName.includes(q);
         const matchesCategoryName = categoryName.includes(q);
-        const matchesParam = parameters.some((p) => String(p?.parameterName || (p as any)?.name || '').toLowerCase().includes(q));
+        const matchesParam = parameters.some((p) => getTestParameterName(p).toLowerCase().includes(q));
 
         return matchesCategory && (matchesName || matchesCategoryName || matchesParam);
       })
@@ -319,7 +325,7 @@ export const TestSelectionModal: React.FC = () => {
             const evalRes = evaluateResult('', p.maleRange, p.femaleRange, patientToUse.gender, p.resultType);
             return {
               paramId: p.id,
-              paramName: p.parameterName,
+              paramName: getTestParameterName(p),
               unit: p.unit,
               result: '',
               maleRange: p.maleRange,
@@ -664,7 +670,8 @@ export const TestSelectionModal: React.FC = () => {
 
                     {suggestedTests.map((test, index) => {
                       const isHighlighted = highlightedIndex === index;
-                      const hasCalc = test.parameters.some((p) => getParamFormulaDescription(p.parameterName));
+                      const testParameters = Array.isArray(test.parameters) ? test.parameters : [];
+                      const hasCalc = testParameters.some((p) => getParamFormulaDescription(getTestParameterName(p)));
 
                       return (
                         <div
@@ -701,7 +708,7 @@ export const TestSelectionModal: React.FC = () => {
                                 <>
                                   <span>·</span>
                                   <span className="truncate max-w-[280px] text-slate-400">
-                                    {test.parameters.map(p => p.parameterName).join(', ')}
+                                    {(Array.isArray(test.parameters) ? test.parameters : []).map(getTestParameterName).filter(Boolean).join(', ')}
                                   </span>
                                 </>
                               )}
@@ -801,7 +808,8 @@ export const TestSelectionModal: React.FC = () => {
           ) : (
             <div className="space-y-2">
               {selectedTestsList.map((test, index) => {
-                const hasCalc = test.parameters.some((p) => getParamFormulaDescription(p.parameterName));
+                const testParameters = Array.isArray(test.parameters) ? test.parameters : [];
+                const hasCalc = testParameters.some((p) => getParamFormulaDescription(getTestParameterName(p)));
                 return (
                   <div
                     key={test.id}
@@ -833,7 +841,7 @@ export const TestSelectionModal: React.FC = () => {
                           <span>·</span>
                           <span>{test.parameters.length} parameters</span>
                           <span className="text-slate-400 truncate hidden sm:inline">
-                            ({test.parameters.map(p => p.parameterName).slice(0, 4).join(', ')}{test.parameters.length > 4 ? '...' : ''})
+                            ({(Array.isArray(test.parameters) ? test.parameters : []).map(getTestParameterName).filter(Boolean).slice(0, 4).join(', ')}{test.parameters.length > 4 ? '...' : ''})
                           </span>
                         </div>
                       </div>

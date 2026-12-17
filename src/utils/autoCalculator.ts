@@ -21,8 +21,8 @@ export interface AutoCalculationSummary {
 }
 
 // Normalize parameter names for robust matching
-export function normalizeParamName(name: string): string {
-  return name
+export function normalizeParamName(name: unknown): string {
+  return String(name ?? '')
     .toLowerCase()
     .replace(/[^a-z0-9]/g, ' ')
     .replace(/\s+/g, ' ')
@@ -213,7 +213,7 @@ function matchesPattern(name: string, patterns: RegExp[]): boolean {
 /**
  * Returns formula explanation if the parameter is auto-calculable
  */
-export function getParamFormulaDescription(paramName: string): string | null {
+export function getParamFormulaDescription(paramName: unknown): string | null {
   const norm = normalizeParamName(paramName);
 
   // Lipid Profile
