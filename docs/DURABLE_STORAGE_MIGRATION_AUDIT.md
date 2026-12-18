@@ -96,7 +96,7 @@ On Windows PowerShell, use quoted local paths, for example:
 npm run inventory:storage -- --db "D:\\LabNexusBackup\\db.json" --pdf-dir "D:\\LabNexusBackup\\canonical-pdfs"
 ```
 
-The JSON output contains aggregate counts and byte sizes only. It does not print names, emails, phone numbers, IDs, record values, file names, or paths. The utility is read-only and exits without changing files if the input database is missing or invalid. A missing PDF directory is reported as not present; confirm the correct backup PDF path before interpreting that count.
+The JSON output contains aggregate counts and byte sizes only. It also reports how many Express users have a bound Firebase UID, how many lack one, how many have a verified email, duplicate Firebase UID groups, and whether lab buckets carry explicit user/account owner metadata. These are counts only; no UID, account ID, email, or bucket key is printed. Duplicate UID groups and buckets without explicit owner metadata require manual investigation before any migration. It does not print names, emails, phone numbers, IDs, record values, file names, or paths. The utility is read-only and exits without changing files if the input database is missing or invalid. A missing PDF directory is reported as not present; confirm the correct backup PDF path before interpreting that count.
 - Confirm the actual production deployment and backup capability before changing runtime storage.
 
 ### Phase B — introduce a storage boundary
