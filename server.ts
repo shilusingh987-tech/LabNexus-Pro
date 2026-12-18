@@ -52,6 +52,7 @@ import {
 } from './src/server/otpService.ts';
 import type { OtpPurpose } from './src/server/otpService.ts';
 import { verifyFirebaseIdToken } from './src/server/firebaseTokenVerifier.ts';
+import { assertSafeToInitializeFreshDatabase } from './src/server/databaseRecoveryPolicy.ts';
 import {
   applyBillingAmendmentToReport,
   filterWorkspaceSnapshotByTombstones,
@@ -399,9 +400,10 @@ function loadDatabase(): ServerDatabase {
     console.warn('[Database] Primary db.json reading or parsing failed, checking backup:', err);
   }
 
+  const bakFile = `${DB_FILE}.bak`;
+
   // 2. If primary failed or empty, attempt self-healing from db.json.bak
-  if (!parsed || typeof parsed !== 'object') {
-    const bakFile = `${DB_FILE}.bak`;
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     if (fs.existsSync(bakFile)) {
       try {
         const bakContent = fs.readFileSync(bakFile, 'utf-8');
@@ -415,8 +417,22 @@ function loadDatabase(): ServerDatabase {
     }
   }
 
+  // Reject empty/unrecognized JSON objects instead of treating them as a valid empty database.
+  const hasRecognizedDatabaseShape = Boolean(
+    parsed && typeof parsed === 'object' && !Array.isArray(parsed) && (
+      Array.isArray(parsed.users) ||
+      Array.isArray(parsed.userSessions) ||
+      Array.isArray(parsed.auditLogs) ||
+      (parsed.userLabData && typeof parsed.userLabData === 'object' && !Array.isArray(parsed.userLabData)) ||
+      (parsed.admin && typeof parsed.admin === 'object') ||
+      (parsed.license && typeof parsed.license === 'object') ||
+      (parsed.userLicenses && typeof parsed.userLicenses === 'object') ||
+      (parsed.publicReportIndex && typeof parsed.publicReportIndex === 'object')
+    )
+  );
+
   // 3. If valid parsed object obtained, sanitize, migrate safely, and return
-  if (parsed && typeof parsed === 'object') {
+  if (hasRecognizedDatabaseShape) {
     try {
       const users: ServerUser[] = Array.isArray(parsed.users) ? parsed.users : [];
       let hasChanges = false;
@@ -503,22 +519,43 @@ function loadDatabase(): ServerDatabase {
       if (hasChanges) saveDatabase(dbObj);
       return dbObj;
     } catch (err) {
-      console.error('[Database] Error sanitizing database content:', err);
+      console.error('[Database] Error sanitizing database content; refusing fresh-database fallback:', err);
+      preserveDatabaseRecoveryArtifacts();
+      assertSafeToInitializeFreshDatabase(
+        fs.existsSync(DB_FILE),
+        fs.existsSync(bakFile)
+      );
+      throw err;
     }
   }
 
-  // 4. Preserve any unreadable primary/backup file as forensic copy before clean fallback
-  try {
-    if (fs.existsSync(DB_FILE)) {
-      const corruptCopy = `${DB_FILE}.corrupt.${Date.now()}`;
-      fs.copyFileSync(DB_FILE, corruptCopy);
-      console.warn(`[Database] Preserved unreadable DB file at ${corruptCopy}`);
-    }
-  } catch {}
+  // 4. A fresh database is permitted only when no prior database artifact exists.
+  // Preserve both primary and backup before failing closed; never overwrite the last recovery copy.
+  preserveDatabaseRecoveryArtifacts();
+  assertSafeToInitializeFreshDatabase(
+    fs.existsSync(DB_FILE),
+    fs.existsSync(bakFile)
+  );
 
   const initialDb = getInitialDatabase();
   saveDatabase(initialDb);
   return initialDb;
+
+  function preserveDatabaseRecoveryArtifacts() {
+    const timestamp = Date.now();
+    for (const sourceFile of [DB_FILE, bakFile]) {
+      try {
+        if (fs.existsSync(sourceFile) && fs.statSync(sourceFile).isFile()) {
+          const preservedFile = `${sourceFile}.corrupt.${timestamp}`;
+          fs.copyFileSync(sourceFile, preservedFile, fs.constants.COPYFILE_EXCL);
+          console.warn('[Database] Preserved an unreadable database artifact for manual recovery.');
+        }
+      } catch (preserveErr) {
+        console.error('[Database] Could not preserve a recovery artifact; startup remains blocked:', preserveErr);
+        throw preserveErr;
+      }
+    }
+  }
 }
 
 function saveDatabase(db: ServerDatabase) {
