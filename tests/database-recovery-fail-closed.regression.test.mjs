@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
-import { assertSafeToInitializeFreshDatabase } from '../src/server/databaseRecoveryPolicy.ts';
+import { assertSafeToInitializeFreshDatabase, isRecognizedDatabaseShape } from '../src/server/databaseRecoveryPolicy.ts';
 
 assert.doesNotThrow(() => assertSafeToInitializeFreshDatabase(false, false));
+
+assert.equal(isRecognizedDatabaseShape({ users: [], userLabData: {} }), true);
+assert.equal(isRecognizedDatabaseShape({ users: 'corrupt', userLabData: {} }), false);
+assert.equal(isRecognizedDatabaseShape({ users: [], userLabData: [] }), false);
+assert.equal(isRecognizedDatabaseShape({}), false);
+assert.equal(isRecognizedDatabaseShape(null), false);
 assert.throws(
   () => assertSafeToInitializeFreshDatabase(true, false),
   /existing database artifact could not be loaded/
@@ -20,7 +26,7 @@ assert.match(serverSource, /assertSafeToInitializeFreshDatabase/);
 assert.match(serverSource, /refusing to use temporary storage/);
 assert.doesNotMatch(serverSource, /os\.tmpdir\(\)/);
 assert.doesNotMatch(serverSource, /chmodSync\(dir, 0o777\)/);
-assert.match(serverSource, /hasRecognizedDatabaseShape/);
+assert.match(serverSource, /isRecognizedDatabaseShape\(parsed\)/);
 assert.match(serverSource, /preserveDatabaseRecoveryArtifacts\(\);[\s\S]*?assertSafeToInitializeFreshDatabase\(/);
 assert.match(serverSource, /preserveDatabaseRecoveryArtifacts\(\)[\s\S]*?for \(const sourceFile of \[DB_FILE, bakFile\]\)/);
 
