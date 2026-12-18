@@ -13,7 +13,11 @@ try {
 
   const dbPath = path.join(dataDir, 'db.json');
   const fixture = {
-    users: [{ id: 'PRIVATE_USER_ID', name: 'PRIVATE_USER_NAME' }],
+    users: [
+      { id: 'PRIVATE_USER_ID', name: 'PRIVATE_USER_NAME', firebaseUid: 'PRIVATE_UID_A', emailVerified: true, accountId: 'PRIVATE_ACCOUNT_A' },
+      { id: 'PRIVATE_USER_ID_2', firebaseUid: 'PRIVATE_UID_A', emailVerified: false, accountId: 'PRIVATE_ACCOUNT_B' },
+      { id: 'PRIVATE_USER_ID_3' },
+    ],
     userSessions: [{ tokenHash: 'PRIVATE_TOKEN_HASH' }],
     auditLogs: [{ details: 'PRIVATE_AUDIT_DETAIL' }],
     userLicenses: { 'PRIVATE_USER_ID': { isActivated: true } },
@@ -43,13 +47,21 @@ try {
 
   assert.equal(result.status, 0, result.stderr);
   const report = JSON.parse(result.stdout);
-  assert.equal(report.database.users, 1);
+  assert.equal(report.database.users, 3);
+  assert.equal(report.database.usersWithFirebaseUid, 2);
+  assert.equal(report.database.usersWithoutFirebaseUid, 1);
+  assert.equal(report.database.usersWithVerifiedEmail, 1);
+  assert.equal(report.database.usersWithAccountId, 2);
+  assert.equal(report.database.duplicateFirebaseUidGroups, 1);
   assert.equal(report.database.userSessions, 1);
   assert.equal(report.database.auditLogs, 1);
   assert.equal(report.database.userLicenses, 1);
   assert.equal(report.database.globalLicenseUsedKeys, 1);
   assert.equal(report.database.publicReportIndexEntries, 1);
   assert.equal(report.database.userLabBuckets, 1);
+  assert.equal(report.database.bucketsWithUserId, 0);
+  assert.equal(report.database.bucketsWithAccountId, 0);
+  assert.equal(report.database.bucketsWithoutExplicitOwnerMetadata, 1);
   assert.deepEqual(report.database.bucketRecords, {
     patients: 1,
     doctors: 1,
@@ -64,7 +76,7 @@ try {
   assert.equal(report.canonicalPdfs.files, 1);
   assert.equal(report.canonicalPdfs.bytes, Buffer.byteLength('dummy-pdf-content'));
   for (const secret of [
-    'PRIVATE_USER_ID', 'PRIVATE_USER_NAME', 'PRIVATE_TOKEN_HASH',
+    'PRIVATE_USER_ID', 'PRIVATE_USER_NAME', 'PRIVATE_TOKEN_HASH', 'PRIVATE_UID_A', 'PRIVATE_ACCOUNT_A', 'PRIVATE_ACCOUNT_B',
     'PRIVATE_AUDIT_DETAIL', 'PRIVATE_LICENSE_KEY', 'PRIVATE_REPORT_NO',
     'PRIVATE_PATIENT_NAME', 'PRIVATE_TEST_NAME',
   ]) {
