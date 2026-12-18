@@ -549,23 +549,25 @@ function saveDatabase(db: ServerDatabase) {
     const tmpFile = `${DB_FILE}.tmp.${Date.now()}`;
 
     // Step 1: Write to unique temp file
-    fs.writeFileSync(tmpFile, jsonStr, { encoding: 'utf-8', mode: 0o666 });
+    // Database files contain account, session, licensing, and patient data.
+    // Restrict newly created files to the server process owner (POSIX 0600).
+    fs.writeFileSync(tmpFile, jsonStr, { encoding: 'utf-8', mode: 0o600 });
 
     // Step 2: Atomic rename (guarantees file is never half-written or corrupted)
     fs.renameSync(tmpFile, DB_FILE);
-    try { fs.chmodSync(DB_FILE, 0o666); } catch {}
+    fs.chmodSync(DB_FILE, 0o600);
 
-    // Step 3: Keep mirror backup for instant self-healing
+    // Step 3: Keep mirror backup for instant self-healing with the same protection.
     const bakFile = `${DB_FILE}.bak`;
     try {
       fs.copyFileSync(DB_FILE, bakFile);
-      try { fs.chmodSync(bakFile, 0o666); } catch {}
+      fs.chmodSync(bakFile, 0o600);
     } catch {}
   } catch (err) {
     console.error('[Storage] Atomic write failed, attempting direct write fallback:', err);
     try {
-      fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2), { encoding: 'utf-8', mode: 0o666 });
-      try { fs.chmodSync(DB_FILE, 0o666); } catch {}
+      fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2), { encoding: 'utf-8', mode: 0o600 });
+      fs.chmodSync(DB_FILE, 0o600);
     } catch (fallbackErr) {
       console.error('[Storage] Critical: Direct write to DB_FILE also failed:', fallbackErr);
       // Never let an API route report success when its database write failed.
