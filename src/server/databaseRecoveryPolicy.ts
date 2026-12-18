@@ -12,10 +12,10 @@ export function isRecognizedDatabaseShape(value: unknown): boolean {
   if ('userSessions' in db && !Array.isArray(db.userSessions)) return false;
   if ('auditLogs' in db && !Array.isArray(db.auditLogs)) return false;
   if ('admin' in db && db.admin !== null && !objectValue(db.admin)) return false;
-  if ('license' in db && !objectValue(db.license)) return false;
-  if ('userLicenses' in db && !objectValue(db.userLicenses)) return false;
-  if ('publicReportIndex' in db && !objectValue(db.publicReportIndex)) return false;
-  if ('userLabData' in db && !objectValue(db.userLabData)) return false;
+  if ('license' in db && db.license !== null && !objectValue(db.license)) return false;
+  if ('userLicenses' in db && db.userLicenses !== null && !objectValue(db.userLicenses)) return false;
+  if ('publicReportIndex' in db && db.publicReportIndex !== null && !objectValue(db.publicReportIndex)) return false;
+  if ('userLabData' in db && db.userLabData !== null && !objectValue(db.userLabData)) return false;
 
   return (
     Array.isArray(db.users) ||
