@@ -15,4 +15,10 @@ assert.throws(
   /existing database artifact could not be loaded/
 );
 
+const serverSource = fs.readFileSync(new URL('../server.ts', import.meta.url), 'utf8');
+assert.match(serverSource, /assertSafeToInitializeFreshDatabase/);
+assert.match(serverSource, /hasRecognizedDatabaseShape/);
+assert.match(serverSource, /preserveDatabaseRecoveryArtifacts\(\);[\s\S]*?assertSafeToInitializeFreshDatabase\(/);
+assert.match(serverSource, /preserveDatabaseRecoveryArtifacts\(\)[\s\S]*?for \(const sourceFile of \[DB_FILE, bakFile\]\)/);
+
 console.log('DATABASE_RECOVERY_FAIL_CLOSED_REGRESSION_PASSED');
