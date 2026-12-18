@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit",
-    "test:regression": "node tests/auth-rejection-cache-preservation.regression.test.mjs"
+    "test:regression": "node tests/auth-rejection-cache-preservation.regression.test.mjs && node tests/storage-inventory.regression.test.mjs",
+    "inventory:storage": "node scripts/storage-inventory.mjs"
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",
