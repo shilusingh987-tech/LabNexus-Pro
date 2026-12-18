@@ -4,7 +4,7 @@ Status: architecture audit only. No runtime storage migration has been applied.
 
 ## Executive finding
 
-The application currently has two persistence paths that serve different responsibilities:
+The application currently has two persistence paths that serve different responsibilities. PR #15 and PR #16 add local-file recovery and permission safeguards, but do not make the backend file store durable across restarts or instances:
 
 1. The Express backend persists account, session, licensing, audit, and a server-side lab-workspace copy in a local `db.json` file.
 2. The browser Firebase client independently syncs the signed-in lab workspace to Firestore under the verified Firebase UID.
@@ -19,7 +19,7 @@ The backend file store is not a safe shared source of truth for a horizontally s
 - `DB_FILE`: `DATA_DIR/db.json`.
 - `CANONICAL_PDFS_DIR`: `DATA_DIR/canonical-pdfs`.
 
-If the configured data directory is not writable, `ensureDataDirectories()` changes the storage directory to `os.tmpdir()/pathoxpert-server-data`. It copies the old DB file only if the fallback DB does not already exist. A temporary directory is not durable across container replacement and is not shared between independent instances.
+The current `ensureDataDirectories()` now fails startup if the configured data or canonical-PDF directory is not writable; it no longer silently switches to an OS temporary directory. PR #15 validates recognized database fields, attempts recovery from `db.json.bak`, preserves unreadable primary/backup artifacts, and blocks fresh initialization when prior artifacts exist but cannot be loaded. PR #16 creates the primary DB, temporary DB file, and backup with POSIX mode `0600` where supported. These changes improve safety but do not make the file store persistent or shared across instances.
 
 The current `ExtendedServerDatabase` includes:
 
@@ -63,6 +63,8 @@ The backend stores hashed session records in `db.userSessions`. A session can fa
 
 PR #11 prevents two auth-rejection paths from purging recoverable account-scoped browser workspace caches. It is a data-recovery safeguard, not a backend persistence migration.
 
+PR #15 prevents malformed or unreadable database files from being silently replaced by a fresh empty database and removes the temporary-directory fallback. PR #16 restricts database and backup file permissions to `0600` on POSIX systems. Neither PR changes the underlying ephemeral/local-file durability limitation.
+
 ## Required migration gates
 
 Do not change production storage paths or move records until all gates below are satisfied:
@@ -96,7 +98,7 @@ On Windows PowerShell, use quoted local paths, for example:
 npm run inventory:storage -- --db "D:\\LabNexusBackup\\db.json" --pdf-dir "D:\\LabNexusBackup\\canonical-pdfs"
 ```
 
-The JSON output contains aggregate counts and byte sizes only. It does not print names, emails, phone numbers, IDs, record values, file names, or paths. The utility is read-only and exits without changing files if the input database is missing or invalid. A missing PDF directory is reported as not present; confirm the correct backup PDF path before interpreting that count.
+The JSON output contains aggregate counts and byte sizes only. It also reports how many Express users have a bound Firebase UID, how many lack one, how many have a verified email, duplicate Firebase UID groups, and whether lab buckets carry explicit user/account owner metadata. These are counts only; no UID, account ID, email, or bucket key is printed. Duplicate UID groups and buckets without explicit owner metadata require manual investigation before any migration. It does not print names, emails, phone numbers, IDs, record values, file names, or paths. The utility is read-only and exits without changing files if the input database is missing or invalid. A missing PDF directory is reported as not present; confirm the correct backup PDF path before interpreting that count.
 - Confirm the actual production deployment and backup capability before changing runtime storage.
 
 ### Phase B — introduce a storage boundary
