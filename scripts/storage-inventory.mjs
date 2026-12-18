@@ -87,18 +87,51 @@ for (const bucket of buckets) {
   bucketCounts.reportBillingAmendments += countObjectKeys(bucket.reportBillingAmendments);
 }
 
+const users = Array.isArray(db.users) ? db.users : [];
+const firebaseUidCounts = new Map();
+let usersWithFirebaseUid = 0;
+let usersWithVerifiedEmail = 0;
+let usersWithAccountId = 0;
+
+for (const user of users) {
+  if (!user || typeof user !== 'object') continue;
+  const uid = typeof user.firebaseUid === 'string' ? user.firebaseUid.trim() : '';
+  if (uid) {
+    usersWithFirebaseUid += 1;
+    firebaseUidCounts.set(uid, (firebaseUidCounts.get(uid) || 0) + 1);
+  }
+  if (user.emailVerified === true) usersWithVerifiedEmail += 1;
+  if (typeof user.accountId === 'string' && user.accountId.trim()) usersWithAccountId += 1;
+}
+
+const duplicateFirebaseUidGroups = [...firebaseUidCounts.values()].filter((count) => count > 1).length;
+const bucketsWithUserId = buckets.filter((bucket) =>
+  bucket && typeof bucket.userId === 'string' && bucket.userId.trim()
+).length;
+const bucketsWithAccountId = buckets.filter((bucket) =>
+  bucket && typeof bucket.accountId === 'string' && bucket.accountId.trim()
+).length;
+
 const report = {
   inventoryType: 'read-only-local-backup-inventory',
   database: {
     exists: true,
     bytes: fs.statSync(dbPath).size,
-    users: countArray(db.users),
+    users: users.length,
+    usersWithFirebaseUid,
+    usersWithoutFirebaseUid: Math.max(0, users.length - usersWithFirebaseUid),
+    usersWithVerifiedEmail,
+    usersWithAccountId,
+    duplicateFirebaseUidGroups,
     userSessions: countArray(db.userSessions),
     auditLogs: countArray(db.auditLogs),
     userLicenses: countObjectKeys(db.userLicenses),
     globalLicenseUsedKeys: countObjectKeys(db.license?.usedKeys),
     publicReportIndexEntries: countObjectKeys(db.publicReportIndex),
     userLabBuckets: buckets.length,
+    bucketsWithUserId,
+    bucketsWithAccountId,
+    bucketsWithoutExplicitOwnerMetadata: Math.max(0, buckets.length - buckets.filter((bucket) => bucket && ((typeof bucket.userId === 'string' && bucket.userId.trim()) || (typeof bucket.accountId === 'string' && bucket.accountId.trim()))).length),
     bucketRecords: bucketCounts,
   },
   canonicalPdfs: countFilesRecursively(pdfDir),
