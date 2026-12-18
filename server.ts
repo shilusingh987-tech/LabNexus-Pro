@@ -2,7 +2,6 @@ import express from 'express';
 import type { Request, Response, NextFunction } from 'express';
 import path from 'path';
 import fs from 'fs';
-import os from 'os';
 import { fileURLToPath } from 'url';
 import { processBackendCalculation, processBackendReportCalculation } from './src/server/calculationService.ts';
 import { generateBackendReportPdf } from './src/server/pdfReportService.ts';
@@ -80,14 +79,13 @@ function configureStoragePaths(overrideDataDir?: string) {
   }
 }
 
-// Ensure data directory exists with full permissions; fall back to tmpdir if container path is read-only
+// Prepare only the configured storage paths. Never silently switch to an ephemeral temp directory.
 function ensureDataDirectories() {
   const tryPrepareDir = (dir: string): boolean => {
     try {
       if (!fs.existsSync(dir)) {
-        fs.mkdirSync(dir, { recursive: true, mode: 0o777 });
+        fs.mkdirSync(dir, { recursive: true });
       }
-      try { fs.chmodSync(dir, 0o777); } catch {}
       fs.accessSync(dir, fs.constants.W_OK);
       return true;
     } catch {
@@ -96,21 +94,16 @@ function ensureDataDirectories() {
   };
 
   if (!tryPrepareDir(DATA_DIR)) {
-    const fallbackDir = path.join(os.tmpdir(), 'pathoxpert-server-data');
-    console.warn(`[Storage] DATA_DIR (${DATA_DIR}) is not writable; falling back to ${fallbackDir}`);
-    const previousDbFile = DB_FILE;
-    DATA_DIR = fallbackDir;
-    DB_FILE = path.resolve(DATA_DIR, 'db.json');
-    CANONICAL_PDFS_DIR = path.resolve(DATA_DIR, 'canonical-pdfs');
-    tryPrepareDir(DATA_DIR);
-    try {
-      if (!fs.existsSync(DB_FILE) && fs.existsSync(previousDbFile)) {
-        fs.copyFileSync(previousDbFile, DB_FILE);
-      }
-    } catch {}
+    throw new Error(
+      `[Storage] Configured DATA_DIR is not writable (${DATA_DIR}); refusing to use temporary storage.`
+    );
   }
 
-  tryPrepareDir(CANONICAL_PDFS_DIR);
+  if (!tryPrepareDir(CANONICAL_PDFS_DIR)) {
+    throw new Error(
+      `[Storage] Configured canonical PDF directory is not writable (${CANONICAL_PDFS_DIR}).`
+    );
+  }
 }
 
 ensureDataDirectories();
