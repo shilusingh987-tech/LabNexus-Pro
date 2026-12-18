@@ -5,6 +5,7 @@ import { assertSafeToInitializeFreshDatabase, isRecognizedDatabaseShape } from '
 assert.doesNotThrow(() => assertSafeToInitializeFreshDatabase(false, false));
 
 assert.equal(isRecognizedDatabaseShape({ users: [], userLabData: {} }), true);
+assert.equal(isRecognizedDatabaseShape({ users: [], license: null, userLabData: null }), true);
 assert.equal(isRecognizedDatabaseShape({ users: 'corrupt', userLabData: {} }), false);
 assert.equal(isRecognizedDatabaseShape({ users: [], userLabData: [] }), false);
 assert.equal(isRecognizedDatabaseShape({}), false);
