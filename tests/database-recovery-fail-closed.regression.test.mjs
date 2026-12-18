@@ -17,6 +17,9 @@ assert.throws(
 
 const serverSource = fs.readFileSync(new URL('../server.ts', import.meta.url), 'utf8');
 assert.match(serverSource, /assertSafeToInitializeFreshDatabase/);
+assert.match(serverSource, /refusing to use temporary storage/);
+assert.doesNotMatch(serverSource, /os\.tmpdir\(\)/);
+assert.doesNotMatch(serverSource, /chmodSync\(dir, 0o777\)/);
 assert.match(serverSource, /hasRecognizedDatabaseShape/);
 assert.match(serverSource, /preserveDatabaseRecoveryArtifacts\(\);[\s\S]*?assertSafeToInitializeFreshDatabase\(/);
 assert.match(serverSource, /preserveDatabaseRecoveryArtifacts\(\)[\s\S]*?for \(const sourceFile of \[DB_FILE, bakFile\]\)/);
