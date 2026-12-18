@@ -2,7 +2,6 @@ import express from 'express';
 import type { Request, Response, NextFunction } from 'express';
 import path from 'path';
 import fs from 'fs';
-import os from 'os';
 import { fileURLToPath } from 'url';
 import { processBackendCalculation, processBackendReportCalculation } from './src/server/calculationService.ts';
 import { generateBackendReportPdf } from './src/server/pdfReportService.ts';
@@ -52,6 +51,7 @@ import {
 } from './src/server/otpService.ts';
 import type { OtpPurpose } from './src/server/otpService.ts';
 import { verifyFirebaseIdToken } from './src/server/firebaseTokenVerifier.ts';
+import { assertSafeToInitializeFreshDatabase, isRecognizedDatabaseShape } from './src/server/databaseRecoveryPolicy.ts';
 import {
   applyBillingAmendmentToReport,
   filterWorkspaceSnapshotByTombstones,
@@ -79,14 +79,13 @@ function configureStoragePaths(overrideDataDir?: string) {
   }
 }
 
-// Ensure data directory exists with full permissions; fall back to tmpdir if container path is read-only
+// Prepare only the configured storage paths. Never silently switch to an ephemeral temp directory.
 function ensureDataDirectories() {
   const tryPrepareDir = (dir: string): boolean => {
     try {
       if (!fs.existsSync(dir)) {
-        fs.mkdirSync(dir, { recursive: true, mode: 0o777 });
+        fs.mkdirSync(dir, { recursive: true });
       }
-      try { fs.chmodSync(dir, 0o777); } catch {}
       fs.accessSync(dir, fs.constants.W_OK);
       return true;
     } catch {
@@ -95,21 +94,16 @@ function ensureDataDirectories() {
   };
 
   if (!tryPrepareDir(DATA_DIR)) {
-    const fallbackDir = path.join(os.tmpdir(), 'pathoxpert-server-data');
-    console.warn(`[Storage] DATA_DIR (${DATA_DIR}) is not writable; falling back to ${fallbackDir}`);
-    const previousDbFile = DB_FILE;
-    DATA_DIR = fallbackDir;
-    DB_FILE = path.resolve(DATA_DIR, 'db.json');
-    CANONICAL_PDFS_DIR = path.resolve(DATA_DIR, 'canonical-pdfs');
-    tryPrepareDir(DATA_DIR);
-    try {
-      if (!fs.existsSync(DB_FILE) && fs.existsSync(previousDbFile)) {
-        fs.copyFileSync(previousDbFile, DB_FILE);
-      }
-    } catch {}
+    throw new Error(
+      `[Storage] Configured DATA_DIR is not writable (${DATA_DIR}); refusing to use temporary storage.`
+    );
   }
 
-  tryPrepareDir(CANONICAL_PDFS_DIR);
+  if (!tryPrepareDir(CANONICAL_PDFS_DIR)) {
+    throw new Error(
+      `[Storage] Configured canonical PDF directory is not writable (${CANONICAL_PDFS_DIR}).`
+    );
+  }
 }
 
 ensureDataDirectories();
@@ -399,24 +393,30 @@ function loadDatabase(): ServerDatabase {
     console.warn('[Database] Primary db.json reading or parsing failed, checking backup:', err);
   }
 
-  // 2. If primary failed or empty, attempt self-healing from db.json.bak
-  if (!parsed || typeof parsed !== 'object') {
-    const bakFile = `${DB_FILE}.bak`;
-    if (fs.existsSync(bakFile)) {
-      try {
-        const bakContent = fs.readFileSync(bakFile, 'utf-8');
-        if (bakContent && bakContent.trim().length > 0) {
-          parsed = JSON.parse(bakContent);
+  const bakFile = `${DB_FILE}.bak`;
+
+  // 2. Validate the primary structure before trusting it; malformed known fields
+  // may contain data and must not be silently coerced to empty arrays/objects.
+  if (!isRecognizedDatabaseShape(parsed)) parsed = null;
+
+  // 3. If primary failed or has an invalid structure, attempt recovery from db.json.bak.
+  if (!parsed && fs.existsSync(bakFile)) {
+    try {
+      const bakContent = fs.readFileSync(bakFile, 'utf-8');
+      if (bakContent && bakContent.trim().length > 0) {
+        const backupParsed = JSON.parse(bakContent);
+        if (isRecognizedDatabaseShape(backupParsed)) {
+          parsed = backupParsed;
           console.log('[Database] Self-healing: Successfully restored database from db.json.bak');
         }
-      } catch (bakErr) {
-        console.error('[Database] Backup file db.json.bak also failed to parse:', bakErr);
       }
+    } catch (bakErr) {
+      console.error('[Database] Backup file db.json.bak could not be loaded:', bakErr);
     }
   }
 
-  // 3. If valid parsed object obtained, sanitize, migrate safely, and return
-  if (parsed && typeof parsed === 'object') {
+  // 4. Only a recognized database structure may proceed to sanitization.
+  if (isRecognizedDatabaseShape(parsed)) {
     try {
       const users: ServerUser[] = Array.isArray(parsed.users) ? parsed.users : [];
       let hasChanges = false;
@@ -503,22 +503,43 @@ function loadDatabase(): ServerDatabase {
       if (hasChanges) saveDatabase(dbObj);
       return dbObj;
     } catch (err) {
-      console.error('[Database] Error sanitizing database content:', err);
+      console.error('[Database] Error sanitizing database content; refusing fresh-database fallback:', err);
+      preserveDatabaseRecoveryArtifacts();
+      assertSafeToInitializeFreshDatabase(
+        fs.existsSync(DB_FILE),
+        fs.existsSync(bakFile)
+      );
+      throw err;
     }
   }
 
-  // 4. Preserve any unreadable primary/backup file as forensic copy before clean fallback
-  try {
-    if (fs.existsSync(DB_FILE)) {
-      const corruptCopy = `${DB_FILE}.corrupt.${Date.now()}`;
-      fs.copyFileSync(DB_FILE, corruptCopy);
-      console.warn(`[Database] Preserved unreadable DB file at ${corruptCopy}`);
-    }
-  } catch {}
+  // 4. A fresh database is permitted only when no prior database artifact exists.
+  // Preserve both primary and backup before failing closed; never overwrite the last recovery copy.
+  preserveDatabaseRecoveryArtifacts();
+  assertSafeToInitializeFreshDatabase(
+    fs.existsSync(DB_FILE),
+    fs.existsSync(bakFile)
+  );
 
   const initialDb = getInitialDatabase();
   saveDatabase(initialDb);
   return initialDb;
+
+  function preserveDatabaseRecoveryArtifacts() {
+    const timestamp = Date.now();
+    for (const sourceFile of [DB_FILE, bakFile]) {
+      try {
+        if (fs.existsSync(sourceFile) && fs.statSync(sourceFile).isFile()) {
+          const preservedFile = `${sourceFile}.corrupt.${timestamp}`;
+          fs.copyFileSync(sourceFile, preservedFile, fs.constants.COPYFILE_EXCL);
+          console.warn('[Database] Preserved an unreadable database artifact for manual recovery.');
+        }
+      } catch (preserveErr) {
+        console.error('[Database] Could not preserve a recovery artifact; startup remains blocked:', preserveErr);
+        throw preserveErr;
+      }
+    }
+  }
 }
 
 function saveDatabase(db: ServerDatabase) {
