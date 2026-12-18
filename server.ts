@@ -51,7 +51,7 @@ import {
 } from './src/server/otpService.ts';
 import type { OtpPurpose } from './src/server/otpService.ts';
 import { verifyFirebaseIdToken } from './src/server/firebaseTokenVerifier.ts';
-import { assertSafeToInitializeFreshDatabase } from './src/server/databaseRecoveryPolicy.ts';
+import { assertSafeToInitializeFreshDatabase, isRecognizedDatabaseShape } from './src/server/databaseRecoveryPolicy.ts';
 import {
   applyBillingAmendmentToReport,
   filterWorkspaceSnapshotByTombstones,
@@ -395,37 +395,28 @@ function loadDatabase(): ServerDatabase {
 
   const bakFile = `${DB_FILE}.bak`;
 
-  // 2. If primary failed or empty, attempt self-healing from db.json.bak
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    if (fs.existsSync(bakFile)) {
-      try {
-        const bakContent = fs.readFileSync(bakFile, 'utf-8');
-        if (bakContent && bakContent.trim().length > 0) {
-          parsed = JSON.parse(bakContent);
+  // 2. Validate the primary structure before trusting it; malformed known fields
+  // may contain data and must not be silently coerced to empty arrays/objects.
+  if (!isRecognizedDatabaseShape(parsed)) parsed = null;
+
+  // 3. If primary failed or has an invalid structure, attempt recovery from db.json.bak.
+  if (!parsed && fs.existsSync(bakFile)) {
+    try {
+      const bakContent = fs.readFileSync(bakFile, 'utf-8');
+      if (bakContent && bakContent.trim().length > 0) {
+        const backupParsed = JSON.parse(bakContent);
+        if (isRecognizedDatabaseShape(backupParsed)) {
+          parsed = backupParsed;
           console.log('[Database] Self-healing: Successfully restored database from db.json.bak');
         }
-      } catch (bakErr) {
-        console.error('[Database] Backup file db.json.bak also failed to parse:', bakErr);
       }
+    } catch (bakErr) {
+      console.error('[Database] Backup file db.json.bak could not be loaded:', bakErr);
     }
   }
 
-  // Reject empty/unrecognized JSON objects instead of treating them as a valid empty database.
-  const hasRecognizedDatabaseShape = Boolean(
-    parsed && typeof parsed === 'object' && !Array.isArray(parsed) && (
-      Array.isArray(parsed.users) ||
-      Array.isArray(parsed.userSessions) ||
-      Array.isArray(parsed.auditLogs) ||
-      (parsed.userLabData && typeof parsed.userLabData === 'object' && !Array.isArray(parsed.userLabData)) ||
-      (parsed.admin && typeof parsed.admin === 'object') ||
-      (parsed.license && typeof parsed.license === 'object') ||
-      (parsed.userLicenses && typeof parsed.userLicenses === 'object') ||
-      (parsed.publicReportIndex && typeof parsed.publicReportIndex === 'object')
-    )
-  );
-
-  // 3. If valid parsed object obtained, sanitize, migrate safely, and return
-  if (hasRecognizedDatabaseShape) {
+  // 4. Only a recognized database structure may proceed to sanitization.
+  if (isRecognizedDatabaseShape(parsed)) {
     try {
       const users: ServerUser[] = Array.isArray(parsed.users) ? parsed.users : [];
       let hasChanges = false;
