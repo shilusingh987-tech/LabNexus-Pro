@@ -2,6 +2,13 @@ import express from 'express';
 import type { Request, Response, NextFunction } from 'express';
 import path from 'path';
 import fs from 'fs';
+import {
+  copyPrivateFile,
+  enforcePrivateFilePermissions,
+  ensurePrivateDirectory,
+  hardenExistingPrivateTree,
+  writePrivateFile,
+} from './src/server/storagePermissions.ts';
 import { fileURLToPath } from 'url';
 import { processBackendCalculation, processBackendReportCalculation } from './src/server/calculationService.ts';
 import { generateBackendReportPdf } from './src/server/pdfReportService.ts';
@@ -69,6 +76,7 @@ let DATA_DIR = process.env.PATHOXPERT_DATA_DIR || path.resolve(__dirname, 'serve
 let DB_FILE = path.resolve(DATA_DIR, 'db.json');
 // Canonical PDF storage for unified report delivery across Preview, Download, and Share
 let CANONICAL_PDFS_DIR = path.resolve(DATA_DIR, 'canonical-pdfs');
+let hardenedStorageRoot: string | null = null;
 
 function configureStoragePaths(overrideDataDir?: string) {
   const nextDir = overrideDataDir || process.env.PATHOXPERT_DATA_DIR;
@@ -79,29 +87,23 @@ function configureStoragePaths(overrideDataDir?: string) {
   }
 }
 
-// Prepare only the configured storage paths. Never silently switch to an ephemeral temp directory.
+// Prepare only configured storage paths. Apply owner-only permissions to existing
+// contents once per data root, then keep all subsequently-created paths private.
 function ensureDataDirectories() {
-  const tryPrepareDir = (dir: string): boolean => {
-    try {
-      if (!fs.existsSync(dir)) {
-        fs.mkdirSync(dir, { recursive: true });
-      }
-      fs.accessSync(dir, fs.constants.W_OK);
-      return true;
-    } catch {
-      return false;
+  try {
+    ensurePrivateDirectory(DATA_DIR);
+    ensurePrivateDirectory(CANONICAL_PDFS_DIR);
+    fs.accessSync(DATA_DIR, fs.constants.W_OK);
+    fs.accessSync(CANONICAL_PDFS_DIR, fs.constants.W_OK);
+
+    if (hardenedStorageRoot !== DATA_DIR) {
+      hardenExistingPrivateTree(DATA_DIR, { includeRoot: true });
+      hardenedStorageRoot = DATA_DIR;
     }
-  };
-
-  if (!tryPrepareDir(DATA_DIR)) {
+  } catch (err) {
     throw new Error(
-      `[Storage] Configured DATA_DIR is not writable (${DATA_DIR}); refusing to use temporary storage.`
-    );
-  }
-
-  if (!tryPrepareDir(CANONICAL_PDFS_DIR)) {
-    throw new Error(
-      `[Storage] Configured canonical PDF directory is not writable (${CANONICAL_PDFS_DIR}).`
+      `[Storage] Failed to prepare secure storage paths (DATA_DIR=${DATA_DIR}, canonical PDFs=${CANONICAL_PDFS_DIR}).`,
+      { cause: err }
     );
   }
 }
@@ -532,6 +534,7 @@ function loadDatabase(): ServerDatabase {
         if (fs.existsSync(sourceFile) && fs.statSync(sourceFile).isFile()) {
           const preservedFile = `${sourceFile}.corrupt.${timestamp}`;
           fs.copyFileSync(sourceFile, preservedFile, fs.constants.COPYFILE_EXCL);
+          enforcePrivateFilePermissions(preservedFile);
           console.warn('[Database] Preserved an unreadable database artifact for manual recovery.');
         }
       } catch (preserveErr) {
@@ -548,26 +551,24 @@ function saveDatabase(db: ServerDatabase) {
     const jsonStr = JSON.stringify(db, null, 2);
     const tmpFile = `${DB_FILE}.tmp.${Date.now()}`;
 
-    // Step 1: Write to unique temp file
-    // Database files contain account, session, licensing, and patient data.
-    // Restrict newly created files to the server process owner (POSIX 0600).
-    fs.writeFileSync(tmpFile, jsonStr, { encoding: 'utf-8', mode: 0o600 });
+    // Step 1: Write to a private unique temp file.
+    writePrivateFile(tmpFile, jsonStr, 'utf-8');
 
-    // Step 2: Atomic rename (guarantees file is never half-written or corrupted)
+    // Step 2: Atomic rename, then harden the resulting database file.
     fs.renameSync(tmpFile, DB_FILE);
-    fs.chmodSync(DB_FILE, 0o600);
+    enforcePrivateFilePermissions(DB_FILE);
 
-    // Step 3: Keep mirror backup for instant self-healing with the same protection.
+    // Step 3: Keep a private mirror backup for recovery.
     const bakFile = `${DB_FILE}.bak`;
     try {
-      fs.copyFileSync(DB_FILE, bakFile);
-      fs.chmodSync(bakFile, 0o600);
-    } catch {}
+      copyPrivateFile(DB_FILE, bakFile);
+    } catch (backupErr) {
+      console.error('[Storage] Could not create protected database mirror backup:', backupErr);
+    }
   } catch (err) {
     console.error('[Storage] Atomic write failed, attempting direct write fallback:', err);
     try {
-      fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2), { encoding: 'utf-8', mode: 0o600 });
-      fs.chmodSync(DB_FILE, 0o600);
+      writePrivateFile(DB_FILE, JSON.stringify(db, null, 2), 'utf-8');
     } catch (fallbackErr) {
       console.error('[Storage] Critical: Direct write to DB_FILE also failed:', fallbackErr);
       // Never let an API route report success when its database write failed.
@@ -809,7 +810,7 @@ async function startServer(options: StartServerOptions = {}) {
       let writeOk = false;
       try {
         const testFile = path.resolve(DATA_DIR, `.write_check_${Date.now()}`);
-        fs.writeFileSync(testFile, 'LabNexus Pro Storage Healthy', 'utf-8');
+        writePrivateFile(testFile, 'LabNexus Pro Storage Healthy', 'utf-8');
         fs.unlinkSync(testFile);
         writeOk = true;
       } catch (wErr: any) {
@@ -980,7 +981,7 @@ async function startServer(options: StartServerOptions = {}) {
           for (const pdf of incomingData.canonicalPdfs) {
             if (!pdf?.filename || !pdf?.contentBase64) continue;
             const safeName = path.basename(pdf.filename);
-            fs.writeFileSync(path.join(CANONICAL_PDFS_DIR, safeName), Buffer.from(pdf.contentBase64, 'base64'));
+            writePrivateFile(path.join(CANONICAL_PDFS_DIR, safeName), Buffer.from(pdf.contentBase64, 'base64'));
           }
         }
 
@@ -2992,11 +2993,8 @@ async function startServer(options: StartServerOptions = {}) {
 
       ensureDataDirectories();
       const tenantDir = path.dirname(filePath);
-      if (!fs.existsSync(tenantDir)) {
-        fs.mkdirSync(tenantDir, { recursive: true, mode: 0o777 });
-      }
-      fs.writeFileSync(filePath, buffer, { mode: 0o666 });
-      try { fs.chmodSync(filePath, 0o666); } catch {}
+      ensurePrivateDirectory(tenantDir);
+      writePrivateFile(filePath, buffer);
 
       return res.json({
         success: true,
@@ -3080,10 +3078,8 @@ async function startServer(options: StartServerOptions = {}) {
         try {
           ensureDataDirectories();
           const tenantDir = path.dirname(scopedCachePath);
-          if (!fs.existsSync(tenantDir)) {
-            fs.mkdirSync(tenantDir, { recursive: true, mode: 0o777 });
-          }
-          fs.writeFileSync(scopedCachePath, pdfBuffer);
+          ensurePrivateDirectory(tenantDir);
+          writePrivateFile(scopedCachePath, pdfBuffer);
         } catch (e) {
           console.warn('Could not cache PDF to disk:', e);
         }
@@ -3167,10 +3163,8 @@ async function startServer(options: StartServerOptions = {}) {
           try {
             ensureDataDirectories();
             const tenantDir = path.dirname(canonicalPath);
-            if (!fs.existsSync(tenantDir)) {
-              fs.mkdirSync(tenantDir, { recursive: true, mode: 0o777 });
-            }
-            fs.writeFileSync(canonicalPath, pdfBuffer);
+            ensurePrivateDirectory(tenantDir);
+            writePrivateFile(canonicalPath, pdfBuffer);
           } catch {}
         }
       }
