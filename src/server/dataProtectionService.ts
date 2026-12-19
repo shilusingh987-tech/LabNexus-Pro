@@ -2,6 +2,11 @@ import crypto from 'crypto';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import {
+  copyPrivateFile,
+  ensurePrivateDirectory,
+  writePrivateFile,
+} from './storagePermissions.ts';
 import type { ExtendedServerDatabase, LabBucket } from './superAdminRoutes.ts';
 import { sanitizeAdmin, sanitizeUser } from './authSecurity.ts';
 
@@ -109,9 +114,7 @@ export function computeCanonicalJsonSha256(value: unknown): string {
 }
 
 export function ensureDirectory(dirPath: string): void {
-  if (!fs.existsSync(dirPath)) {
-    fs.mkdirSync(dirPath, { recursive: true, mode: 0o777 });
-  }
+  ensurePrivateDirectory(dirPath);
 }
 
 export function canWriteDirectory(dirPath: string): boolean {
@@ -483,11 +486,11 @@ export function createVerifiedDiskSnapshot(params: {
   const rawDbStr = fs.existsSync(params.dbFile)
     ? fs.readFileSync(params.dbFile, 'utf-8')
     : JSON.stringify(params.db, null, 2);
-  fs.writeFileSync(snapshotDbPath, rawDbStr, 'utf-8');
+  writePrivateFile(snapshotDbPath, rawDbStr, 'utf-8');
 
   const sourceBakPath = `${params.dbFile}.bak`;
   const rawBakStr = fs.existsSync(sourceBakPath) ? fs.readFileSync(sourceBakPath, 'utf-8') : rawDbStr;
-  fs.writeFileSync(snapshotBakPath, rawBakStr, 'utf-8');
+  writePrivateFile(snapshotBakPath, rawBakStr, 'utf-8');
 
   // Copy all canonical PDFs verbatim (append-only snapshot)
   const snapshotPdfsDir = path.join(snapshotDir, 'canonical-pdfs');
@@ -499,7 +502,7 @@ export function createVerifiedDiskSnapshot(params: {
       const src = path.join(params.canonicalPdfsDir, file);
       const dst = path.join(snapshotPdfsDir, file);
       if (fs.statSync(src).isFile()) {
-        fs.copyFileSync(src, dst);
+        copyPrivateFile(src, dst);
         copiedPdfsCount++;
       }
     }
@@ -516,7 +519,7 @@ export function createVerifiedDiskSnapshot(params: {
   });
 
   const manifestPath = path.join(snapshotDir, 'manifest.json');
-  fs.writeFileSync(
+  writePrivateFile(
     manifestPath,
     JSON.stringify(
       {
@@ -734,13 +737,13 @@ export function testRestoreInStaging(params: {
   const stagingBakFile = path.join(stagingDir, 'db.json.bak');
   const sanitizedSource = sanitizeDatabaseForExport(sourceDb);
   const serialized = JSON.stringify(sanitizedSource, null, 2);
-  fs.writeFileSync(stagingDbFile, serialized, 'utf-8');
-  fs.writeFileSync(stagingBakFile, serialized, 'utf-8');
+  writePrivateFile(stagingDbFile, serialized, 'utf-8');
+  writePrivateFile(stagingBakFile, serialized, 'utf-8');
 
   for (const pdf of sourcePdfs) {
     if (!pdf?.filename || !pdf.contentBase64) continue;
     const safeName = path.basename(pdf.filename);
-    fs.writeFileSync(path.join(stagingPdfsDir, safeName), Buffer.from(pdf.contentBase64, 'base64'));
+    writePrivateFile(path.join(stagingPdfsDir, safeName), Buffer.from(pdf.contentBase64, 'base64'));
   }
 
   // Re-read back from isolated staging disk to prove persistence & integrity
@@ -806,7 +809,7 @@ export function testRestoreInStaging(params: {
     mismatches.push(`Staging restored PDF count (${postManifest.counts.canonicalPdfs}) != bundle PDFs (${withContentCount})`);
   }
 
-  fs.writeFileSync(
+  writePrivateFile(
     path.join(stagingDir, 'staging-report.json'),
     JSON.stringify(
       {
