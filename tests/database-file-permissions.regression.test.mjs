@@ -8,10 +8,11 @@ assert.notEqual(saveStart, -1, 'saveDatabase function must exist');
 assert.notEqual(saveEnd, -1, 'saveDatabase function boundary must exist');
 
 const saveBody = serverSource.slice(saveStart, saveEnd);
-assert.match(saveBody, /mode:\s*0o600/g);
-assert.match(saveBody, /chmodSync\(DB_FILE,\s*0o600\)/);
-assert.match(saveBody, /chmodSync\(bakFile,\s*0o600\)/);
-assert.doesNotMatch(saveBody, /0o666/);
-assert.doesNotMatch(saveBody, /chmodSync\([^\n]*0o777/);
+assert.match(saveBody, /writePrivateFile\(tmpFile,\s*jsonStr,\s*['"]utf-8['"]\)/);
+assert.match(saveBody, /enforcePrivateFilePermissions\(DB_FILE\)/);
+assert.match(saveBody, /copyPrivateFile\(DB_FILE,\s*bakFile\)/);
+assert.match(saveBody, /writePrivateFile\(DB_FILE,/);
+assert.doesNotMatch(saveBody, /0o(?:666|777)/);
+assert.match(serverSource, /from ['"].*storagePermissions\.ts['"]/);
 
 console.log('DATABASE_FILE_PERMISSION_REGRESSION_PASSED');
