@@ -14,6 +14,10 @@ import {
 import fs from 'fs';
 import path from 'path';
 import {
+  copyPrivateFile,
+  ensurePrivateDirectory,
+} from './storagePermissions.ts';
+import {
   buildBackupManifest,
   buildDownloadableBackupBundle,
   createVerifiedDiskSnapshot,
@@ -1369,12 +1373,10 @@ export function registerSuperAdminRoutes({
       const snapPdfsDir = path.join(snapshotDir, 'canonical-pdfs');
       let restoredPdfsCount = 0;
       if (fs.existsSync(snapPdfsDir)) {
-        if (!fs.existsSync(ctx.canonicalPdfsDir)) {
-          fs.mkdirSync(ctx.canonicalPdfsDir, { recursive: true, mode: 0o777 });
-        }
+        ensurePrivateDirectory(ctx.canonicalPdfsDir);
         for (const file of fs.readdirSync(snapPdfsDir)) {
           if (!file.toLowerCase().endsWith('.pdf')) continue;
-          fs.copyFileSync(path.join(snapPdfsDir, file), path.join(ctx.canonicalPdfsDir, file));
+          copyPrivateFile(path.join(snapPdfsDir, file), path.join(ctx.canonicalPdfsDir, file));
           restoredPdfsCount++;
         }
       }
