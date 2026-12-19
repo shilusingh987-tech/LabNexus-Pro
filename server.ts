@@ -102,7 +102,7 @@ function ensureDataDirectories() {
     }
   } catch (err) {
     throw new Error(
-      `[Storage] Failed to prepare secure storage paths (DATA_DIR=${DATA_DIR}, canonical PDFs=${CANONICAL_PDFS_DIR}).`,
+      `[Storage] Failed to prepare secure storage paths (DATA_DIR=${DATA_DIR}, canonical PDFs=${CANONICAL_PDFS_DIR}); refusing to use temporary storage.`,
       { cause: err }
     );
   }
